@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video-to-GIF Clip Generator</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { max-width: 760px; margin: 2.5rem auto; padding: 0 1rem; color: #0f172a; background: #f8fafc; }
+    h1 { margin-bottom: 0.25rem; font-size: 1.6rem; }
+    p { color: #475569; margin-top: 0; }
+    .box { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 1.1rem; margin-bottom: 1.25rem; display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap; }
+    label { font-size: 0.88rem; color: #334155; display: flex; align-items: center; gap: 0.35rem; }
+    input[type="number"] { width: 80px; padding: 0.45rem 0.55rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; }
+    button { background: #2563eb; color: #fff; border: none; padding: 0.55rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.92rem; }
+    button:hover { background: #1d4ed8; }
+    button.go { background: #16a34a; }
+    button.go:hover { background: #15803d; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 640px) { .preview { grid-template-columns: 1fr; } }
+    .panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.85rem; }
+    .panel h3 { margin: 0 0 0.6rem; font-size: 0.95rem; color: #334155; }
+    video, img { width: 100%; border-radius: 6px; background: #0f172a; display: block; }
+    a.dl { display: inline-block; margin-top: 0.65rem; background: #16a34a; color: #fff; text-decoration: none; padding: 0.45rem 0.9rem; border-radius: 5px; font-size: 0.88rem; }
+    #status { font-size: 0.9rem; color: #334155; }
+  </style>
+</head>
+<body>
+  <h1>Video-to-GIF Short Clip Generator</h1>
+  <p>Pick a video, choose a start second and clip length, and convert it into an optimized GIF.</p>
+  <div class="box">
+    <input id="picker" type="file" accept="video/*" />
+    <label>Start (s): <input id="start" type="number" value="0" min="0" step="0.5" /></label>
+    <label>Length (s): <input id="duration" type="number" value="3" min="0.5" max="15" step="0.5" /></label>
+    <label>Width (px): <input id="width" type="number" value="480" min="160" max="1280" step="40" /></label>
+    <label>FPS: <input id="fps" type="number" value="12" min="5" max="30" step="1" /></label>
+    <button id="useCurrentBtn" disabled>Use Video Time</button>
+    <button id="makeBtn" class="go" disabled>Generate GIF</button>
+    <span id="status"></span>
+  </div>
+  <div class="preview">
+    <div class="panel"><h3>Source Video</h3><video id="vid" controls></video></div>
+    <div class="panel"><h3>Generated GIF</h3><div id="gifWrap">No GIF generated yet.</div></div>
+  </div>
+  <script>
+    const picker = document.getElementById("picker");
+    const startEl = document.getElementById("start");
+    const durEl = document.getElementById("duration");
+    const widthEl = document.getElementById("width");
+    const fpsEl = document.getElementById("fps");
+    const useCurrentBtn = document.getElementById("useCurrentBtn");
+    const makeBtn = document.getElementById("makeBtn");
+    const vid = document.getElementById("vid");
+    const gifWrap = document.getElementById("gifWrap");
+    const statusEl = document.getElementById("status");
+    let selectedFile = null;
+    picker.addEventListener("change", () => {
+      selectedFile = picker.files?.[0] || null;
+      if (!selectedFile) return;
+      vid.src = URL.createObjectURL(selectedFile);
+      useCurrentBtn.disabled = false;
+      makeBtn.disabled = false;
+      statusEl.textContent = `Loaded ${selectedFile.name}`;
+    });
+    useCurrentBtn.addEventListener("click", () => {
+      startEl.value = vid.currentTime.toFixed(1);
+    });
+    makeBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      makeBtn.disabled = true;
+      statusEl.textContent = "Converting clip with FFmpeg...";
+      const form = new FormData();
+      form.append("start", startEl.value);
+      form.append("duration", durEl.value);
+      form.append("width", widthEl.value);
+      form.append("fps", fpsEl.value);
+      form.append("video", selectedFile, selectedFile.name);
+      const res = await fetch("/api/gif", { method: "POST", body: form });
+      if (!res.ok) {
+        statusEl.textContent = "Conversion failed.";
+        makeBtn.disabled = false;
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const kb = (blob.size / 1024).toFixed(1);
+      gifWrap.innerHTML = `<img src="${url}" alt="Generated GIF" /><a class="dl" href="${url}" download="clip.gif">Download clip.gif (${kb} KB)</a>`;
+      statusEl.textContent = "GIF ready!";
+      makeBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>
